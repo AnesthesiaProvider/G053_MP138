@@ -40,6 +40,13 @@ def compute_psi(expected: pd.Series, actual: pd.Series, num_bins: int = 10, eps:
     return float(round(psi_val, 4))
 
 
+def promotion_improvement(baseline_mae: float, candidate_mae: float) -> float:
+    """Relative improvement; a perfect baseline cannot be improved."""
+    if baseline_mae == 0:
+        return 0.0
+    return (baseline_mae - candidate_mae) / baseline_mae
+
+
 def run_monitoring_and_retraining(params: dict = None) -> dict:
     """
     Executes monitoring and retraining pipeline:
@@ -91,9 +98,19 @@ def run_monitoring_and_retraining(params: dict = None) -> dict:
 
     most_drifted = max(psi_dict.items(), key=lambda x: x[1])[0]
 
-    # Load existing v1 champion model
+    # Resolve the actual baseline from the registry before registering a candidate.
+    # Version numbers continue increasing when the pipeline is run again.
+    tracking_uri = model_cfg.get("tracking_uri", "sqlite:///mlflow.db")
+    mlflow.set_tracking_uri(tracking_uri)
+    reg_model_name = model_cfg.get("registered_model_name", "mp138_atm_cash_demand")
+    client = MlflowClient()
+    baseline = client.get_model_version_by_alias(reg_model_name, "champion")
+    baseline_version = int(baseline.version)
+    v1_run_id = baseline.run_id
     model_path = model_cfg["model_save_path"]
-    v1_model = joblib.load(model_path)
+    v1_model = mlflow.sklearn.load_model(
+        f"models:/{reg_model_name}/{baseline_version}"
+    )
 
     # 2. Compute v1 MAE on later.csv separately for each area
     later_eval = later_df.copy()
@@ -134,7 +151,7 @@ def run_monitoring_and_retraining(params: dict = None) -> dict:
 
     # 4. Promotion decision rule (promote if MAE is at least 10% lower)
     promo_thresh = model_cfg.get("promotion_threshold", 0.10)
-    relative_reduction = (mae_v1_on_check - mae_v2_on_check) / mae_v1_on_check
+    relative_reduction = promotion_improvement(mae_v1_on_check, mae_v2_on_check)
 
     decision = "promote" if relative_reduction >= promo_thresh else "keep"
 
@@ -175,19 +192,13 @@ def run_monitoring_and_retraining(params: dict = None) -> dict:
         joblib.dump(v2_pipeline, model_path)
         print(f"Promoted v2 to champion (Version {champion_version}) with alias '@champion'")
     else:
-        champion_version = 1
-        print("Kept v1 as champion.")
+        champion_version = baseline_version
+        # Keep the serving artifact aligned with the registry even after a stale copy.
+        joblib.dump(v1_model, model_path)
+        print(f"Kept baseline as champion (Version {champion_version}).")
 
     # Detect the seven data issues
     data_issues = detect_data_issues(raw_train, later_df, holdout_df)
-
-    # Get v1 best run id from MLflow
-    best_v1_run = client.search_model_versions(f"name='{reg_model_name}'")
-    v1_run_id = None
-    for mv in best_v1_run:
-        if str(mv.version) == "1":
-            v1_run_id = mv.run_id
-            break
 
     # Build findings structure
     findings_data = {
@@ -223,3 +234,4 @@ def run_monitoring_and_retraining(params: dict = None) -> dict:
 
 if __name__ == "__main__":
     run_monitoring_and_retraining()
+
