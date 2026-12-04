@@ -14,7 +14,7 @@
 | Enrolment No. | Name | GitHub | Role |
 | :--- | :--- | :--- | :--- |
 | **S24CSEU2785** | Ansh Sharma | [@AnesthesiaProvider](https://github.com/AnesthesiaProvider) | Model & MLflow Lead |
-| **S24CSEU2799** | Amit Bhardwaj | | Data & DVC Lead |
+| **S24CSEU2799** | Amit Bhardwaj | [@am1tbdj](https://github.com/am1tbdj) | Data & DVC Lead |
 | **S24CSEU2769** | Rakesh Kumar | | Service & Docker Lead |
 | **S24CSEU2792** | Aditya Srivastava | | Ops, K8s & Monitoring Lead |
 
@@ -96,6 +96,34 @@ The complete production pipeline covers:
 ---
 
 ## 4. Running the Pipeline
+
+### Restore the original datasets first
+
+The training and later CSVs are intentionally excluded from Git. A fresh clone
+cannot train until you restore `train.csv` and `later.csv` from the original
+**G053 / MP138 assignment ZIP** into `data/raw/`. Preserve the exact bytes:
+do not open and save them in Excel. If the ZIP is unavailable, request the
+original from your faculty.
+
+Check their recorded DVC fingerprints before training:
+
+```bash
+python -m src.atm_demand.verify_data
+```
+
+The verifier reads the committed `.dvc` pointers and checks the size and MD5
+of each original CSV. It does not modify the datasets or pointers.
+DVC itself is not needed for this restoration method. No shared DVC remote
+is configured; `dvc pull` alone will not retrieve these files.
+
+Training creates local MLflow model artifacts as well as `mlflow.db`.
+The committed database does not include those ignored artifact directories.
+To reproduce monitoring on a new machine, restore the CSVs and run training
+first, then monitoring, then holdout prediction, in the order below.
+Each training run creates a new registry version. Monitoring compares against
+the current `champion` alias and records that baseline's run ID; it does not
+assume the baseline is always registry version 1.
+
 
 ### Data Cleaning and MLflow Experiment Tracking
 ```bash
@@ -181,3 +209,4 @@ kubectl apply -f k8s/service.yaml
 | **Worst-Served Group (v1)** | `Highway` | MAE on `later.csv`: `Highway = 291.28`, `Market = 61.33`, `Residential = 45.96`. |
 | **Retraining & Promotion** | **`promote` (v2)** | Last 30% check MAE dropped from `132.87` (v1) to `95.51` (v2) — a **28.1% reduction** (≥ 10% rule). |
 | **Interactive Demo UI** | `GET /` | Live web dashboard at `http://localhost:8000/` for testing `/predict`, `/health`, and client rules. |
+
