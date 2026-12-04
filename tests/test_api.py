@@ -12,7 +12,7 @@ import pytest
 from sklearn.linear_model import Ridge
 from pydantic import ValidationError
 
-from app.main import app, health, predict, PredictRequest
+from app.main import app, dashboard, health, predict, PredictRequest
 import app.main as app_main
 from src.atm_demand.data import build_pipeline
 
@@ -44,6 +44,19 @@ def setup_mock_model():
     app_main.model = pipe
     yield
     app_main.model = None
+
+
+def test_dashboard_endpoint():
+    """Verify GET / returns the interactive HTML dashboard."""
+    if USE_TEST_CLIENT:
+        client = TestClient(app)
+        response = client.get("/")
+        assert response.status_code == 200
+        assert "Patna Cooperative Bank" in response.text
+    else:
+        res = dashboard()
+        assert res.status_code == 200
+        assert "Patna Cooperative Bank" in res.body.decode("utf-8")
 
 
 def test_health_endpoint():

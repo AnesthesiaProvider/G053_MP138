@@ -11,9 +11,12 @@ import sys
 from typing import Dict, Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 import joblib
 import pandas as pd
 from pydantic import BaseModel, Field
+
+from app.dashboard import DASHBOARD_HTML
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +131,12 @@ app = FastAPI(
     version="1.0",
     description="Microservice predicting next-day ATM cash withdrawal in thousand rupees."
 )
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def dashboard():
+    """Interactive MLOps dashboard for live predictions and pipeline summary."""
+    return HTMLResponse(content=DASHBOARD_HTML)
 
 
 @app.get("/health", response_model=HealthResponse)

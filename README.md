@@ -168,3 +168,16 @@ docker run -p 8000:8000 mp138-api:1.0
 kubectl apply -f k8s/deployment.yaml
 kubectl apply -f k8s/service.yaml
 ```
+
+---
+
+## 7. Key Results & Audit Summary
+
+| Check / Metric | Outcome | Details |
+| :--- | :--- | :--- |
+| **Data Quality Audit (7 checks)** | 4 Fixed, 3 Clean | Fixed `unit_mixup` (`avg_ticket_rs` in `Highway` × 0.001), `sentinel_value` (`other_atms_1km = -999`, 51 rows), `duplicate_rows` (49), `target_typos` (15). |
+| **Best v1 Model (MLflow)** | Ridge (`alpha=0.1`) | 5-fold CV MAE: `30.91` (`R² = 0.954`), Run ID `38cf20f8f3264a9781ad19ab5bdeb4f5`. |
+| **Most Drifted Feature (PSI)** | `nearby_shops` | PSI = `3.7835` (mean shifted from `60.5` in `train.csv` to `117.6` in `later.csv`). |
+| **Worst-Served Group (v1)** | `Highway` | MAE on `later.csv`: `Highway = 291.28`, `Market = 61.33`, `Residential = 45.96`. |
+| **Retraining & Promotion** | **`promote` (v2)** | Last 30% check MAE dropped from `132.87` (v1) to `95.51` (v2) — a **28.1% reduction** (≥ 10% rule). |
+| **Interactive Demo UI** | `GET /` | Live web dashboard at `http://localhost:8000/` for testing `/predict`, `/health`, and client rules. |
