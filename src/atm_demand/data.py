@@ -122,6 +122,11 @@ def detect_data_issues(train_df: pd.DataFrame, later_df: pd.DataFrame, holdout_d
                 if (streak_sizes > 20).any():
                     stuck_present = True
                     stuck_col = col
+                    # Report the longest qualifying run, including both boundary dates.
+                    longest_streak = streak_sizes.idxmax()
+                    interval = train_sorted.loc[streaks == longest_streak, "date"]
+                    stuck_start = str(interval.iloc[0])
+                    stuck_end = str(interval.iloc[-1])
                     break
     issues["stuck_sensor"] = {
         "present": stuck_present,
@@ -224,3 +229,4 @@ def build_pipeline(model, numeric_features: list, categorical_features: list) ->
         ("preprocessor", preprocessor),
         ("model", model),
     ])
+
